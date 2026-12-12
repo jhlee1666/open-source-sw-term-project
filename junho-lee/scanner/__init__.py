@@ -19,7 +19,7 @@ def detect_corners(image):
     """
     small, ratio = resize_to_height(image, 500)
     edged = detect_edges(small)
-    corners = find_document_contour(edged)
+    corners = find_document_contour(edged, image=small)
     steps = {"original": small, "edges": edged}
     if corners is None:
         return None, steps
@@ -36,6 +36,34 @@ def expand_corners(corners, ratio, shape):
     return out.astype("float32")
 
 
+def to_bgr8(image):
+    """흑백·투명(BGRA)·16비트 이미지를 8비트 3채널(BGR)로 맞춘다."""
+    if image.dtype != np.uint8:
+        image = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    if image.ndim == 2:
+        return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+    if image.shape[2] == 4:
+        return cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
+    return image
+
+
+def validate_corners(corners, shape, min_side=10):
+    """
+    수동으로 지정한 네 점을 이미지 안으로 제한하고, 사각형이 되는지 확인한다.
+    점이 겹치거나 한 줄에 있으면(넓이가 거의 0) 펼칠 수 없으므로 ValueError.
+    """
+    h, w = shape[:2]
+    corners = np.asarray(corners, dtype="float32").reshape(4, 2).copy()
+    corners[:, 0] = np.clip(corners[:, 0], 0, w - 1)
+    corners[:, 1] = np.clip(corners[:, 1], 0, h - 1)
+    quad = order_points(corners)
+    sides = np.linalg.norm(quad - np.roll(quad, -1, axis=0), axis=1)
+    area = cv2.contourArea(quad.reshape(-1, 1, 2))
+    if sides.min() < min_side or area < min_side * min_side:
+        raise ValueError("선택한 네 점이 사각형을 이루지 않습니다. 종이의 네 모서리를 서로 떨어지게 다시 지정하세요.")
+    return quad
+
+
 def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
     """
     사진 한 장을 받아 스캔 결과와 중간 단계 이미지를 돌려준다.
@@ -45,9 +73,10 @@ def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
     dewarp : None, "edge", "text" 중 하나. 휘어진 종이 보정 방식.
     반환: (결과 이미지, steps 딕셔너리, 문서 검출 성공 여부)
     """
+    image = to_bgr8(image)
     auto_corners, steps = detect_corners(image)
     if corners is not None:
-        corners = np.asarray(corners, dtype="float32").reshape(4, 2)
+        corners = validate_corners(corners, image.shape)
         found = True
     elif auto_corners is not None:
         corners, found = auto_corners, True

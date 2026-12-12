@@ -4,18 +4,20 @@ import numpy as np
 
 
 def order_points(pts):
-    """4개의 꼭짓점을 [좌상, 우상, 우하, 좌하] 순서로 정렬한다."""
+    """
+    4개의 꼭짓점을 [좌상, 우상, 우하, 좌하] 순서(시계 방향)로 정렬한다.
+
+    x+y / y-x 의 최솟값·최댓값으로 고르는 흔한 방법은, 종이가 45° 가까이
+    기울어 있으면 같은 점이 두 번 뽑혀 사각형이 선으로 찌그러진다.
+    그래서 중심점 기준 각도로 시계 방향 정렬한 뒤, x+y 가 가장 작은 점을
+    시작점(좌상)으로 돌려 맞춘다. 네 점이 항상 서로 다르게 정렬된다.
+    """
     pts = np.asarray(pts, dtype="float32").reshape(4, 2)
-    rect = np.zeros((4, 2), dtype="float32")
-
-    s = pts.sum(axis=1)            # x + y
-    rect[0] = pts[np.argmin(s)]    # 좌상: 합이 가장 작음
-    rect[2] = pts[np.argmax(s)]    # 우하: 합이 가장 큼
-
-    diff = np.diff(pts, axis=1)    # y - x
-    rect[1] = pts[np.argmin(diff)] # 우상: y - x 가 가장 작음
-    rect[3] = pts[np.argmax(diff)] # 좌하: y - x 가 가장 큼
-    return rect
+    center = pts.mean(axis=0)
+    angles = np.arctan2(pts[:, 1] - center[1], pts[:, 0] - center[0])
+    pts = pts[np.argsort(angles)]          # 이미지 좌표(y 아래)에서 시계 방향
+    start = int(np.argmin(pts.sum(axis=1)))
+    return np.roll(pts, -start, axis=0)
 
 
 def four_point_transform(image, pts):
