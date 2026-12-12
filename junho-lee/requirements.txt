@@ -1,0 +1,7 @@
+opencv-python>=4.8
+numpy>=1.24
+page-dewarp>=0.3
+img2pdf>=0.5
+pymupdf>=1.24
+easyocr>=1.7
+gradio>=4.0
