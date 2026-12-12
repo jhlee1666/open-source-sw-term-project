@@ -53,6 +53,13 @@ def select_corners(image, max_size=900):
         cv2.imshow(WINDOW, canvas)
 
         key = cv2.waitKey(20) & 0xFF
+        try:
+            closed_by_x = cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1
+        except cv2.error:
+            closed_by_x = True
+        if closed_by_x:                             # 창의 X 버튼으로 닫으면 취소로 처리
+            cv2.destroyAllWindows()
+            return None
         if key in (13, 10) and len(points) == 4:   # Enter
             break
         if key in (ord("r"), ord("R")):

@@ -54,6 +54,12 @@ def searchable_pdf(pages, output_path, dpi=200, quality=90):
             page.insert_text(origin, text, fontname="kr", fontsize=fontsize,
                              render_mode=3, morph=(origin, stretch))
 
+    # 한글 폰트를 통째로 넣으면 1~2MB가 늘어나므로, 실제로 쓴 글자만 남긴다 (1페이지 기준 약 1/8 크기).
+    # 서브셋 만들기에 실패해도 PDF는 저장되도록 전체 폰트로 둔다.
+    try:
+        doc.subset_fonts()
+    except Exception:
+        pass
     doc.save(output_path, garbage=3, deflate=True)
     doc.close()
     return output_path

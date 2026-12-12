@@ -101,24 +101,24 @@ pip install -r requirements.txt
 ### 명령줄 (CLI)
 
 ```bash
-# 자동 스캔 (결과: results/<이름>_scan.png)
+# 자동 스캔 (결과: output/<이름>_scan.png)
 python scan.py -i samples/receipt.jpg
 
 # 회전 + 단계별 비교 이미지 저장
 python scan.py -i samples/receipt.jpg -r 90 --demo
 
-# 흑백 대신 회색조
+# 흑백 대신 회색조 (결과: output/<이름>_scan_gray.png, 흑백 결과를 덮어쓰지 않음)
 python scan.py -i samples/receipt.jpg -r 90 -m gray
 
 # 휘어짐 보정
 python scan.py -i samples/book.jpg -r 270 --dewarp edge
 python scan.py -i samples/book.jpg -r 270 --dewarp text
 
-# 텍스트 추출 (결과: results/<이름>_scan.txt)
+# 텍스트 추출 (결과: output/<이름>_scan.txt)
 python scan.py -i samples/receipt.jpg -r 90 --ocr
 
 # 검색 가능한 PDF
-python scan.py -i samples/receipt.jpg -r 90 -m gray --pdf results/receipt_searchable.pdf --searchable
+python scan.py -i samples/receipt.jpg -r 90 -m gray --pdf output/receipt_searchable.pdf --searchable
 
 # 수동 모드: 창에서 네 모서리를 클릭하고 Enter
 python scan.py -i samples/book.jpg -r 270 --manual
@@ -126,14 +126,14 @@ python scan.py -i samples/book.jpg -r 270 --manual
 # 수동 모드: 좌표 직접 입력 (책의 한쪽 페이지만 선택)
 python scan.py -i samples/book.jpg -r 270 -m color --corners "360,905 990,850 1020,1345 410,1365"
 
-# 폴더 안의 사진을 모두 스캔해 PDF로 묶기 (각 결과 이미지는 out 폴더에 저장)
-python scan.py -i samples -o out --pdf out/all_scans.pdf
+# 폴더 안의 사진을 모두 스캔해 PDF로 묶기 (각 결과 이미지는 -o 로 지정한 폴더에 저장)
+python scan.py -i samples -o output/all --pdf output/all_scans.pdf
 ```
 
 | 옵션 | 설명 |
 |---|---|
 | `-i`, `--image` | 입력 사진 또는 사진이 든 폴더 (필수) |
-| `-o`, `--output` | 저장 경로. 사진 1장이면 파일 경로, 폴더 입력이면 저장 폴더 |
+| `-o`, `--output` | 저장 경로. 사진 1장이면 파일 경로(이미 있는 폴더이거나 `/`로 끝나면 그 폴더 안에 저장), 폴더 입력이면 저장 폴더 (기본: `output/`) |
 | `-m`, `--mode` | `bw`(기본), `gray`, `color` |
 | `-r`, `--rotate` | 결과를 시계 방향으로 회전: `0`(기본), `90`, `180`, `270` |
 | `--dewarp` | 휘어짐 보정: `edge` 또는 `text` |
@@ -146,6 +146,8 @@ python scan.py -i samples -o out --pdf out/all_scans.pdf
 | `--show` | 결과를 창으로 표시 |
 
 `--dewarp text`는 글자 줄이 가로 방향이어야 하므로, 글자가 누워 있으면 `-r`로 회전을 함께 지정하세요. 회전 후 보정 순서로 처리됩니다.
+
+결과 파일 이름은 `<이름>_scan.png`이고, `-m gray`/`-m color`는 `<이름>_scan_gray.png`처럼 스타일이 붙어 흑백 결과를 덮어쓰지 않습니다. 폴더 안에 `a.jpg`와 `a.png`처럼 이름이 같은 사진이 있으면 `a_jpg_scan.png`, `a_png_scan.png`로 나눠 저장합니다. 처리하지 못한 사진이 하나라도 있으면 종료 코드 1로 끝나므로 스크립트에서 실패를 확인할 수 있습니다.
 
 ### 웹 데모
 
@@ -163,11 +165,11 @@ python app.py
    - 모서리가 둥글거나 테두리가 끊긴 경우(펼친 책 등)는 윤곽선의 볼록 껍질(`convexHull`)로 사각형을 다시 만들고, 윤곽선 점의 절반 이상이 사각형 테두리를 따라 있을 때만 인정합니다.
 3. **원근 변환**: 네 꼭짓점을 중심점 기준 각도로 정렬해 [좌상, 우상, 우하, 좌하] 순서를 정하고, `getPerspectiveTransform`과 `warpPerspective`로 펼칩니다. 흔히 쓰는 `x+y`, `y-x` 기준 정렬은 종이가 45° 가까이 기울면 같은 점을 두 번 골라 실패하기 때문에 각도 정렬을 사용했습니다.
 4. **휘어짐 보정 (선택)**
-   - `edge` (직접 구현): 종이 영역을 이진화로 찾고, 행마다 좌우 테두리 위치를 3차 다항식으로 근사한 뒤 테두리가 일직선이 되도록 `cv2.remap`으로 펼칩니다. 세로 방향도 같은 방식으로 보정합니다.
+   - `edge` (직접 구현): 종이 영역을 이진화로 찾고, 행마다 좌우 테두리 위치를 3차 다항식으로 근사한 뒤 테두리가 일직선이 되도록 `cv2.remap`으로 펼칩니다. 세로 방향도 같은 방식으로 보정합니다. 그림자가 진해 테두리가 종이 안쪽에 잡히면(펼칠 폭이 원래의 80% 미만이거나 좌우가 뒤바뀐 행이 있으면) 글자가 잘리지 않도록 보정을 건너뛰고 안내합니다.
    - `text` (page-dewarp): 글자 줄을 찾아 종이를 3차 곡면으로 모델링하고, 글자 줄이 곧게 펴지도록 곡면을 최적화합니다.
 5. **스캔 효과**: 적응형 이진화(`adaptiveThreshold`)로 그림자를 줄여 흑백 스캔본처럼 만듭니다.
 6. **OCR (선택)**: 회색조 변환과 CLAHE로 대비를 높이고 크기를 맞춘 뒤 EasyOCR로 인식하고, 글자 상자를 줄 단위로 정렬합니다.
-7. **검색 가능한 PDF (선택)**: PyMuPDF로 스캔 이미지를 페이지에 넣고, OCR 글자 상자 위치에 보이지 않는 글자(`render_mode=3`)를 상자 폭에 맞춰 배치합니다.
+7. **검색 가능한 PDF (선택)**: PyMuPDF로 스캔 이미지를 페이지에 넣고, OCR 글자 상자 위치에 보이지 않는 글자(`render_mode=3`)를 상자 폭에 맞춰 배치합니다. 한글 폰트는 실제로 쓴 글자만 남겨(서브셋) 넣으므로 파일이 작습니다.
 
 ## 폴더 구조
 
@@ -186,7 +188,8 @@ junho-lee/
 │   ├── ocr.py         # 텍스트 추출
 │   └── pdf.py         # PDF 생성, 검색 가능한 PDF
 ├── samples/           # 입력 예시 사진
-├── results/           # 실행 결과
+├── results/           # README에 쓰인 결과 이미지
+├── output/            # 직접 실행한 결과가 저장되는 곳 (git에 올라가지 않음)
 └── requirements.txt
 ```
 
@@ -208,6 +211,7 @@ junho-lee/
 - **`이미지를 열 수 없습니다`**: 파일 이름과 경로를 확인하세요. 윈도우에서 확장자가 숨겨져 있으면 실제 이름이 `사진.jpg.jpg`일 수 있습니다. 0바이트이거나 손상된 파일도 이 메시지가 나옵니다.
 - **`선택한 네 점이 사각형을 이루지 않습니다`**: 수동 모드에서 점을 너무 가깝게 또는 한 줄로 찍은 경우입니다. 네 모서리를 다시 지정하세요.
 - **문서를 찾지 못할 때**: 네 모서리가 모두 보이게, 다른 물건과 겹치지 않게 찍으면 인식이 잘 됩니다.
+- **`edge 보정을 건너뛰었습니다`**: 종이에 그림자가 진하게 졌거나 배경이 종이와 비슷한 밝기라 테두리를 믿을 수 없는 경우입니다. 글자가 잘리지 않도록 보정 없이 펼친 결과를 저장합니다. 그림자 없이 어두운 배경 위에서 다시 찍어 보세요.
 
 ## 참고 자료
 

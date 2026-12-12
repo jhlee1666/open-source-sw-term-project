@@ -21,7 +21,10 @@ def _read_heic(path):
         raise RuntimeError("HEIC 파일을 읽으려면 'pip install pillow-heif' 를 먼저 실행하세요. "
                            "(또는 사진을 jpg로 변환)")
     pillow_heif.register_heif_opener()
-    rgb = np.array(Image.open(path).convert("RGB"))
+    try:
+        rgb = np.array(Image.open(path).convert("RGB"))
+    except Exception:                       # 손상된 heic 파일
+        return None
     return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 
 
@@ -31,7 +34,10 @@ def imread(path):
         return None
     if path.lower().endswith(HEIC_EXTS):
         return _read_heic(path)
-    data = np.fromfile(path, dtype=np.uint8)
+    try:
+        data = np.fromfile(path, dtype=np.uint8)
+    except OSError:                         # 권한 없음, 다른 프로그램이 사용 중 등
+        return None
     if data.size == 0:                      # 0바이트(깨진) 파일
         return None
     try:
@@ -49,5 +55,8 @@ def imwrite(path, image, params=None):
         raise RuntimeError(f"지원하지 않는 저장 형식입니다: {ext} (.png 또는 .jpg 로 지정하세요)")
     if not ok:
         raise RuntimeError(f"이미지 저장 실패: {path}")
-    buf.tofile(path)
+    try:
+        buf.tofile(path)
+    except OSError as e:
+        raise RuntimeError(f"파일을 저장할 수 없습니다: {path} ({e.strerror})")
     return True

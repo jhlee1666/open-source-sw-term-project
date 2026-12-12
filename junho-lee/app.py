@@ -21,7 +21,12 @@ def run(image_rgb, mode_label, rotate_label, dewarp_label, use_ocr):
     if image_rgb is None:
         return None, None, "사진을 올려 주세요.", None
 
-    image = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
+    if image_rgb.ndim == 2:                     # 흑백 이미지
+        image = image_rgb
+    elif image_rgb.shape[2] == 4:               # 투명 배경(RGBA) 이미지
+        image = cv2.cvtColor(image_rgb, cv2.COLOR_RGBA2BGR)
+    else:
+        image = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
     result, steps, found = scan_document(image, mode=MODES[mode_label],
                                          rotate=ROTATIONS[rotate_label],
                                          dewarp=DEWARPS[dewarp_label])
@@ -30,13 +35,19 @@ def run(image_rgb, mode_label, rotate_label, dewarp_label, use_ocr):
     result_rgb = result if result.ndim == 2 else cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
 
     msg = "문서를 찾았습니다." if found else \
-        "문서 외곽선을 찾지 못해 이미지 전체를 사용했습니다. 어두운 배경 위에서 다시 찍어 보세요."
+        "문서 외곽선을 찾지 못해 이미지 전체를 사용했습니다. 네 모서리가 모두 보이고 다른 물건과 겹치지 않게 다시 찍어 보세요."
+    for note in steps["notes"]:                 # 보정을 건너뛴 경우 등 안내
+        msg += "\n" + note
 
     pdf_path = None
     if use_ocr:
         from scanner.ocr import group_lines, ocr_boxes
         from scanner.pdf import searchable_pdf
-        boxes = ocr_boxes(steps["warped"])
+        try:
+            boxes = ocr_boxes(steps["warped"])
+        except Exception as e:
+            msg += f"\n\nOCR 실패: {e}\n(처음 실행할 때는 인식 모델을 내려받으므로 인터넷 연결이 필요합니다.)"
+            return outline, result_rgb, msg, None
         text = "\n".join(group_lines(boxes))
         msg += "\n\n--- 인식된 텍스트 ---\n" + (text or "(인식된 텍스트 없음)")
         pdf_path = os.path.join(tempfile.mkdtemp(), "scan_searchable.pdf")

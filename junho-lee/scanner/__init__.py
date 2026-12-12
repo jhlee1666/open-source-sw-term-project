@@ -72,6 +72,7 @@ def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
     rotate : 결과를 시계 방향으로 0/90/180/270도 회전.
     dewarp : None, "edge", "text" 중 하나. 휘어진 종이 보정 방식.
     반환: (결과 이미지, steps 딕셔너리, 문서 검출 성공 여부)
+          steps["notes"] 에는 보정을 건너뛴 이유 등 사용자에게 보여 줄 안내가 담긴다.
     """
     image = to_bgr8(image)
     auto_corners, steps = detect_corners(image)
@@ -102,18 +103,29 @@ def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
     steps["outline"] = outlined
     steps["found"] = found
     steps["manual"] = manual
+    notes = []                        # 사용자에게 보여 줄 안내 (CLI는 출력, 웹 데모는 결과 칸에 표시)
+    steps["notes"] = notes
 
-    if dewarp and found:
-        # 휘어진 부분이 잘리지 않도록 조금 넓게 펼친 뒤 보정
-        warped = four_point_transform(image, expand_corners(corners, 0.05, image.shape))
-    else:
-        warped = four_point_transform(image, corners)
-    if rotate:
-        warped = cv2.rotate(warped, ROTATIONS[rotate])
+    def flatten(pts):
+        out = four_point_transform(image, pts)
+        return cv2.rotate(out, ROTATIONS[rotate]) if rotate else out
+
+    if dewarp and not found:
+        notes.append("문서를 찾지 못해 휘어짐 보정을 건너뛰었습니다.")
     if dewarp and found:
         from .dewarp import dewarp as run_dewarp
-        steps["before_dewarp"] = warped
-        warped = run_dewarp(warped, dewarp)
+        # 휘어진 부분이 잘리지 않도록 조금 넓게 펼친 뒤 보정
+        flat = flatten(expand_corners(corners, 0.05, image.shape))
+        warped, note = run_dewarp(flat, dewarp)
+        if note:
+            notes.append(note)
+        if warped is flat:
+            # 보정을 건너뛰었으면 넓게 펼친 여백이 남지 않도록 원래 네 점으로 다시 펼친다
+            warped = flatten(corners)
+        else:
+            steps["before_dewarp"] = flat
+    else:
+        warped = flatten(corners)
 
     warped = trim_border(warped)
     steps["warped"] = warped          # 효과 적용 전 펼친 이미지 (OCR·검색 PDF에 사용, 결과와 크기 같음)
