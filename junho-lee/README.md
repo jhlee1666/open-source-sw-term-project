@@ -61,13 +61,13 @@ OpenCV로 문서 영역을 찾아 원근을 보정하고, 휘어진 종이 보�
 
 ### 5. 자동 인식 실패와 수동 모드
 
-문서가 다른 물건과 겹쳐 외곽선이 닫힌 사각형으로 잡히지 않으면 자동 인식이 실패합니다. 이때는 엉뚱한 영역을 잡지 않고 `NOT FOUND`로 표시한 뒤 수동 모드를 안내합니다.
+문서 위에 다른 물건이 올라가 테두리가 가려지면 자동 인식이 실패합니다. 이때는 엉뚱한 영역을 잡지 않고 `NOT FOUND`로 표시한 뒤 수동 모드를 안내합니다.
 
-![auto fail](results/messy_auto_demo.png)
+![auto fail](results/overlap_auto_demo.png)
 
-`--manual` 옵션으로 네 모서리를 직접 지정하면 정상적으로 펼쳐집니다.
+수동 모드(`--manual`)에서는 네 모서리를 직접 지정해 원하는 영역만 펼칠 수 있습니다. 아래는 펼친 책에서 한쪽 페이지만 골라 스캔한 예시입니다.
 
-![manual](results/messy_manual_demo.png)
+![manual](results/book_page_manual_demo.png)
 
 ### 6. 웹 데모
 
@@ -121,10 +121,10 @@ python scan.py -i samples/receipt.jpg -r 90 --ocr
 python scan.py -i samples/receipt.jpg -r 90 -m gray --pdf results/receipt_searchable.pdf --searchable
 
 # 수동 모드: 창에서 네 모서리를 클릭하고 Enter
-python scan.py -i samples/messy.jpg -r 180 --manual
+python scan.py -i samples/book.jpg -r 270 --manual
 
-# 수동 모드: 좌표 직접 입력
-python scan.py -i samples/messy.jpg -r 180 --corners "135,131 1089,176 1107,1573 198,1518"
+# 수동 모드: 좌표 직접 입력 (책의 한쪽 페이지만 선택)
+python scan.py -i samples/book.jpg -r 270 -m color --corners "360,905 990,850 1020,1345 410,1365"
 
 # 폴더 안의 사진을 모두 스캔해 PDF로 묶기 (각 결과 이미지는 out 폴더에 저장)
 python scan.py -i samples -o out --pdf out/all_scans.pdf
@@ -192,7 +192,7 @@ junho-lee/
 
 ## 한계와 개선 방향
 
-- 문서가 다른 물건과 겹치거나 배경과 색이 비슷하면 자동 인식이 실패합니다. 이 경우 수동 모드를 사용합니다.
+- 문서가 다른 물건에 가려지거나 배경과 색이 비슷하면 자동 인식이 실패합니다. 이 경우 수동 모드를 사용합니다.
 - 펼친 책을 크게 휘게 찍으면 두 보정 방식 모두 페이지 안쪽의 휘어짐을 완전히 펴지 못하며, `text` 방식은 양쪽 펼침에서 가운데 골 때문에 오히려 왜곡됩니다.
 - `text` 방식은 글자 줄이 적은 문서(그림, 사진 위주)에서는 곡면을 추정하지 못합니다.
 - 문서가 사진 넓이의 3% 미만으로 작게 찍히면 찾지 못하며, 작게 찍힌 문서나 작은 글씨는 OCR 오타가 늘어납니다. 오타가 난 단어는 PDF에서 검색되지 않습니다.

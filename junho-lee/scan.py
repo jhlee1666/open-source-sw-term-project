@@ -5,9 +5,9 @@
     python scan.py -i samples/receipt.jpg                     # 자동 스캔
     python scan.py -i samples/receipt.jpg -r 90 --demo        # 회전 + 단계별 비교 이미지
     python scan.py -i samples/receipt.jpg -r 90 --dewarp edge # 휘어진 종이 보정
-    python scan.py -i samples/messy.jpg --manual              # 모서리 직접 클릭
+    python scan.py -i samples/book.jpg -r 270 --manual        # 모서리 직접 클릭
     python scan.py -i samples/receipt.jpg --ocr               # 텍스트 추출(.txt)
-    python scan.py -i samples/ --pdf results/all.pdf          # 폴더 전체를 PDF 하나로
+    python scan.py -i samples -o out --pdf out/all.pdf        # 폴더 전체를 PDF 하나로
     python scan.py -i samples/receipt.jpg -r 90 --pdf results/receipt.pdf --searchable
                                                               # 글자 검색되는 PDF
 """
@@ -30,7 +30,8 @@ def make_demo_image(steps, result, height=400):
     """원본 → 엣지 → 외곽선 → (보정 전) → 결과 를 가로로 이어 붙인 비교 이미지."""
     found = steps.get("found", True)
     panels = [(steps["original"], "1. Original"), (steps["edges"], "2. Edges"),
-              (steps["outline"], "3. Detected" if found else "3. Not found")]
+              (steps["outline"], "3. Selected (manual)" if steps.get("manual")
+               else "3. Detected" if found else "3. Not found")]
     if "before_dewarp" in steps:
         panels.append((steps["before_dewarp"], "4. Flattened"))
         panels.append((result, "5. Dewarped"))

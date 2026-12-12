@@ -75,7 +75,8 @@ def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
     """
     image = to_bgr8(image)
     auto_corners, steps = detect_corners(image)
-    if corners is not None:
+    manual = corners is not None
+    if manual:
         corners = validate_corners(corners, image.shape)
         found = True
     elif auto_corners is not None:
@@ -100,6 +101,7 @@ def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
         cv2.putText(outlined, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 255), 3)
     steps["outline"] = outlined
     steps["found"] = found
+    steps["manual"] = manual
 
     if dewarp and found:
         # 휘어진 부분이 잘리지 않도록 조금 넓게 펼친 뒤 보정
