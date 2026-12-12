@@ -86,9 +86,20 @@ def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
     # 미리보기용(축소 이미지)에 외곽선 그리기
     ratio = image.shape[0] / float(steps["original"].shape[0])
     outlined = steps["original"].copy()
-    pts = (order_points(corners) / ratio).astype(int).reshape(-1, 1, 2)
-    cv2.drawContours(outlined, [pts], -1, (0, 255, 0), 3)
+    if found:
+        pts = (order_points(corners) / ratio).astype(int).reshape(-1, 1, 2)
+        cv2.drawContours(outlined, [pts], -1, (0, 255, 0), 3)
+    else:
+        # 실패를 한눈에 알 수 있게: 초록 테두리 대신 빨간 'NOT FOUND' 표시
+        h, w = outlined.shape[:2]
+        cv2.rectangle(outlined, (0, 0), (w - 1, h - 1), (0, 0, 255), 6)
+        text, scale = "NOT FOUND", max(0.8, w / 400)
+        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 3)
+        org = ((w - tw) // 2, (h + th) // 2)
+        cv2.putText(outlined, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 8)
+        cv2.putText(outlined, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 255), 3)
     steps["outline"] = outlined
+    steps["found"] = found
 
     if dewarp and found:
         # 휘어진 부분이 잘리지 않도록 조금 넓게 펼친 뒤 보정

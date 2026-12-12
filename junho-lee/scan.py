@@ -28,13 +28,14 @@ IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff", ".heic"
 
 def make_demo_image(steps, result, height=400):
     """원본 → 엣지 → 외곽선 → (보정 전) → 결과 를 가로로 이어 붙인 비교 이미지."""
+    found = steps.get("found", True)
     panels = [(steps["original"], "1. Original"), (steps["edges"], "2. Edges"),
-              (steps["outline"], "3. Detected")]
+              (steps["outline"], "3. Detected" if found else "3. Not found")]
     if "before_dewarp" in steps:
         panels.append((steps["before_dewarp"], "4. Flattened"))
         panels.append((result, "5. Dewarped"))
     else:
-        panels.append((result, "4. Scanned"))
+        panels.append((result, "4. Scanned" if found else "4. Whole image"))
 
     out = []
     for img, label in panels:
