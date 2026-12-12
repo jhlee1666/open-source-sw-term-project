@@ -159,6 +159,15 @@ python app.py
 브라우저에서 http://127.0.0.1:7860 으로 접속해 사진을 올리고 **스캔** 버튼을 누릅니다.
 "텍스트 추출 + 검색 가능한 PDF"를 체크하면 인식된 텍스트와 PDF 다운로드가 함께 나옵니다.
 
+### 문제 해결
+
+- **`--manual` 실행 시 `The function is not implemented` 에러**: EasyOCR을 설치하면서 창 기능이 없는 `opencv-python-headless`가 함께 설치되어 생기는 문제입니다. 아래처럼 다시 설치하세요.
+  ```bash
+  pip uninstall -y opencv-python-headless opencv-python
+  pip install opencv-python
+  ```
+- **`이미지를 열 수 없습니다`**: 파일 이름과 경로를 확인하세요. 윈도우에서 확장자가 숨겨져 있으면 실제 이름이 `사진.jpg.jpg`일 수 있습니다. (`dir` 명령으로 확인)
+
 ### 잘 찍는 팁
 
 - 종이와 **색이 대비되는 어두운 배경** 위에 놓고 찍기

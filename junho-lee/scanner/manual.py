@@ -29,7 +29,15 @@ def select_corners(image, max_size=900):
         if event == cv2.EVENT_LBUTTONDOWN and len(points) < 4:
             points.append((x, y))
 
-    cv2.namedWindow(WINDOW)
+    try:
+        cv2.namedWindow(WINDOW)
+    except cv2.error:
+        # EasyOCR 설치 시 함께 깔리는 opencv-python-headless 에는 창 기능이 없음
+        raise RuntimeError(
+            "OpenCV 창 기능을 쓸 수 없습니다 (opencv-python-headless 가 설치된 상태).\n"
+            "  pip uninstall -y opencv-python-headless opencv-python\n"
+            "  pip install opencv-python\n"
+            "을 실행한 뒤 다시 시도하거나, --corners 옵션으로 좌표를 직접 입력하세요.")
     cv2.setMouseCallback(WINDOW, on_mouse)
 
     while True:

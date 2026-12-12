@@ -74,7 +74,10 @@ def process_one(path, args, out_dir):
     if args.corners:
         corners = parse_corners(args.corners)
     elif args.manual:
-        corners = select_corners(image)
+        try:
+            corners = select_corners(image)
+        except RuntimeError as e:
+            sys.exit(f"[오류] {e}")
         if corners is None:
             print(f"[취소] {path}")
             return None
