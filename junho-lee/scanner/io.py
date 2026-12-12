@@ -1,0 +1,45 @@
+"""
+이미지 읽기/저장.
+
+cv2.imread / cv2.imwrite 는 윈도우에서 경로에 한글이 있으면 실패하므로,
+파일을 바이트로 읽고 쓴 뒤 imdecode / imencode 로 변환한다.
+아이폰 사진(.heic)은 pillow-heif 가 설치되어 있으면 읽을 수 있다.
+"""
+import os
+
+import cv2
+import numpy as np
+
+HEIC_EXTS = (".heic", ".heif")
+
+
+def _read_heic(path):
+    try:
+        import pillow_heif
+        from PIL import Image
+    except ImportError:
+        raise RuntimeError("HEIC 파일을 읽으려면 'pip install pillow-heif' 를 먼저 실행하세요. "
+                           "(또는 사진을 jpg로 변환)")
+    pillow_heif.register_heif_opener()
+    rgb = np.array(Image.open(path).convert("RGB"))
+    return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+
+def imread(path):
+    """한글 경로도 읽을 수 있는 cv2.imread. 실패하면 None."""
+    if not os.path.isfile(path):
+        return None
+    if path.lower().endswith(HEIC_EXTS):
+        return _read_heic(path)
+    data = np.fromfile(path, dtype=np.uint8)
+    return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+
+def imwrite(path, image, params=None):
+    """한글 경로에도 저장할 수 있는 cv2.imwrite. 확장자로 형식을 정한다."""
+    ext = os.path.splitext(path)[1] or ".png"
+    ok, buf = cv2.imencode(ext, image, params or [])
+    if not ok:
+        raise RuntimeError(f"이미지 저장 실패: {path}")
+    buf.tofile(path)
+    return True
