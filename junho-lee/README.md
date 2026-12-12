@@ -1,6 +1,7 @@
 # 📄 Document Scanner (OpenCV + EasyOCR)
 
 비스듬히 찍은 종이 사진을 **정면에서 스캔한 것처럼** 펴 주고, 휘어진 종이를 보정하고, **글자를 검색할 수 있는 PDF**까지 만들어 주는 문서 스캐너입니다.
+스마트폰 카메라 앱의 "문서 스캔" 기능을 OpenCV와 오픈소스 라이브러리로 직접 구현하고, 처리 과정을 단계별로 확인할 수 있게 만들었습니다.
 명령줄(CLI)과 웹 화면(Gradio) 두 가지 방식으로 사용할 수 있습니다.
 
 ## 프로젝트 개요
@@ -21,6 +22,8 @@
 
 1. **엣지 검출**: 흑백 변환 → 가우시안 블러 → Canny 엣지 검출 → 팽창(dilate)으로 끊긴 선 연결
 2. **문서 외곽선 찾기**: 윤곽선 중 면적이 큰 순서로 다각형 근사(`approxPolyDP`)를 해서 꼭짓점이 4개인 것을 문서로 판단
+   - 보완: 펼친 책처럼 모서리가 둥글거나 테두리가 끊긴 선이면 위 방법으로 못 찾으므로, 윤곽선의 볼록 껍질(`convexHull`)로 다시 사각형을 만든다. 이때 물건이 뒤엉킨 사진에서 엉뚱한 덩어리를 문서로 착각하지 않도록, 윤곽선 점의 절반 이상이 사각형 테두리를 따라 있을 때만 인정한다
+   - 네 꼭짓점은 중심점 기준 각도로 정렬한다. 흔히 쓰는 `x+y`, `y-x` 최솟값/최댓값 방식은 종이가 45° 가까이 기울면 같은 점을 두 번 골라 사각형이 선으로 찌그러지는 문제가 있다
 3. **원근 변환**: 네 꼭짓점을 [좌상, 우상, 우하, 좌하]로 정렬한 뒤 `getPerspectiveTransform` → `warpPerspective`로 펼침
 4. **휘어짐 보정 (선택)**
    - **edge (테두리 기반, 직접 구현)**: 종이 영역을 이진화로 찾고, 행마다 좌우 테두리 위치를 구해 3차 다항식으로 매끄럽게 만든 뒤, 테두리가 일직선이 되도록 `cv2.remap`으로 늘임. 세로 방향(위·아래 테두리)도 같은 방식으로 한 번 더 보정
@@ -32,41 +35,47 @@
 
 ## 데모
 
-### 자동 스캔
+### 1. 자동 스캔: 물건 사이에서 종이만 찾기
+
+책상 위에 스피커, 마우스, 보조배터리 등이 함께 있어도 영수증 테두리만 정확히 찾아 정면으로 펼칩니다.
 
 ![receipt demo](results/receipt_demo.png)
 
-| 입력 | 결과 (bw) | 결과 (gray) |
-|---|---|---|
-| <img src="samples/receipt.jpg" width="320"> | <img src="results/receipt_scan.png" width="160"> | <img src="results/receipt_gray.png" width="160"> |
+| 결과 (bw) | 결과 (gray) |
+|---|---|
+| <img src="results/receipt_scan.png" width="230"> | <img src="results/receipt_gray.png" width="230"> |
 
-### 휘어진 종이 보정
+### 2. 검색 가능한 PDF + OCR
 
-영수증이 말려 있어서, 원근 변환만 하면 오른쪽 테두리가 활처럼 휘고 왼쪽 번호(1., 2. …)가 잘립니다.
-보정하면 상자 테두리가 곧게 펴지고 잘렸던 번호도 살아납니다. (아래쪽 40% 확대)
+`results/receipt_searchable.pdf`를 PDF 뷰어로 열어 Ctrl+F로 검색하면, 스캔 이미지 속 글자 위치가 그대로 찾아집니다. (아래는 "우체국", "있습니다"를 검색한 화면)
 
-![dewarp compare](results/dewarp_compare.png)
+<img src="results/searchable_pdf_demo.png" width="360">
 
-![dewarp demo](results/receipt_dewarp_edge_demo.png)
+OCR로 추출한 텍스트는 `results/receipt_scan.txt`에 저장됩니다. 이 사진은 영수증이 화면에서 작게 찍혀(사진의 약 5%) 글자 해상도가 낮기 때문에 오타가 많습니다. 문서를 가까이서 찍을수록 인식률이 올라갑니다.
 
-### 검색 가능한 PDF
+### 3. 펼친 책 + 휘어짐 보정
 
-`results/receipt_searchable.pdf`를 PDF 뷰어로 열어 Ctrl+F로 검색하면, 스캔 이미지 속 글자 위치가 그대로 찾아집니다. (아래는 "우체국", "EMS"를 검색한 화면)
+펼친 책은 모서리가 둥글고 가운데가 접혀 있어 일반적인 사각형 검출로는 찾지 못하지만, 볼록 껍질 기반 보완 단계로 책 전체를 찾습니다.
 
-<img src="results/searchable_pdf_demo.png" width="320">
+![book demo](results/book_demo.png)
 
-### OCR 결과 일부 (`results/receipt_scan.txt`)
+보정 방식 비교:
 
-```
-[우체국 고객 안내사항]
-<국내우편물>
-국내등기우편물 최대 손해배상금액은(소포 50만원 , 동상
-(EMS)-4개월 , EMS프리미업-3개월 이내에 청구하시면
-```
+<img src="results/dewarp_compare.png" width="600">
 
-### 자동 인식 실패 → 수동 모드로 해결
+- **보정 없음**: 정면으로 펴지지만 페이지가 휜 만큼 글자 줄이 살짝 굽어 있습니다.
+- **`--dewarp edge`**: 종이 테두리를 기준으로 펴서 주변 배경이 정리되고 테두리가 곧아집니다.
+- **`--dewarp text`**: 두 페이지를 하나의 곡면으로 맞추려다 가운데 접힌 골에서 오히려 왜곡되고 흐려집니다. (한 장짜리 휜 종이에 적합한 방식)
 
-종이가 키보드·상자와 겹쳐 있고 많이 구겨진 사진은 외곽선이 닫힌 사각형으로 잡히지 않아 자동 인식이 실패합니다.
+### 4. 한계: 크게 휜 펼친 책
+
+책을 크게 휘게 펼쳐 찍으면, 두 방식 모두 페이지 안쪽 글자 줄의 휘어짐을 완전히 펴지 못합니다. 이를 해결하려면 가운데 골을 찾아 **페이지를 한 장씩 나눈 뒤 각각 보정**하는 단계가 필요합니다. (개선 방향 참고)
+
+<img src="results/curved_compare.png" width="600">
+
+### 5. 자동 인식 실패 → 수동 모드로 해결
+
+종이가 키보드·상자와 겹쳐 있고 많이 구겨진 사진은 외곽선이 닫힌 사각형으로 잡히지 않아 자동 인식이 실패합니다. 이때는 엉뚱한 영역을 잡지 않고 수동 모드를 안내합니다.
 
 ![messy auto](results/messy_auto_demo.png)
 
@@ -74,7 +83,7 @@
 
 ![messy manual](results/messy_manual_demo.png)
 
-### 웹 데모 (Gradio)
+### 6. 웹 데모 (Gradio)
 
 ![web demo](results/web_demo.png)
 
@@ -112,8 +121,8 @@ python scan.py -i samples/receipt.jpg
 python scan.py -i samples/receipt.jpg -r 90 --demo
 
 # 휘어진 종이 보정
-python scan.py -i samples/receipt.jpg -r 90 --dewarp edge     # 테두리 기반 (빠름)
-python scan.py -i samples/receipt.jpg -r 90 --dewarp text     # 글자 줄 기반 곡면 추정
+python scan.py -i samples/book.jpg -r 270 --dewarp edge       # 테두리 기반 (빠름)
+python scan.py -i samples/book.jpg -r 270 --dewarp text       # 글자 줄 기반 곡면 추정
 
 # 스타일 변경
 python scan.py -i samples/receipt.jpg -m gray
@@ -130,14 +139,14 @@ python scan.py -i samples/messy.jpg --manual -r 180
 # 수동 모드(좌표 직접 입력)
 python scan.py -i samples/messy.jpg --corners "135,131 1089,176 1107,1573 198,1518" -r 180
 
-# 폴더 안 사진 전부 스캔해서 PDF 하나로
-python scan.py -i samples --pdf results/all_scans.pdf
+# 폴더 안 사진 전부 스캔해서 PDF 하나로 (각 결과 이미지는 -o 폴더에 저장)
+python scan.py -i samples -o out --pdf out/all_scans.pdf
 ```
 
 | 옵션 | 설명 |
 |---|---|
 | `-i`, `--image` | 입력 사진 경로 또는 사진이 든 폴더 (필수) |
-| `-o`, `--output` | 결과 저장 경로 (사진 1장일 때) |
+| `-o`, `--output` | 결과 저장 경로. 사진 1장이면 파일 경로, 폴더를 넣으면 저장할 폴더 |
 | `-m`, `--mode` | `bw`(기본), `gray`, `color` |
 | `-r`, `--rotate` | 결과 회전: `0`(기본), `90`, `180`, `270` |
 | `--dewarp` | 휘어진 종이 보정: `edge`(테두리 기반) / `text`(글자 줄 기반) |
@@ -166,7 +175,8 @@ python app.py
   pip uninstall -y opencv-python-headless opencv-python
   pip install opencv-python
   ```
-- **`이미지를 열 수 없습니다`**: 파일 이름과 경로를 확인하세요. 윈도우에서 확장자가 숨겨져 있으면 실제 이름이 `사진.jpg.jpg`일 수 있습니다. (`dir` 명령으로 확인)
+- **`선택한 네 점이 사각형을 이루지 않습니다`**: 수동 모드에서 점을 너무 가깝게 찍었거나 한 줄 위에 찍은 경우입니다. 종이의 네 모서리를 다시 지정하세요.
+- **`이미지를 열 수 없습니다`**: 파일 이름과 경로를 확인하세요. 0바이트이거나 손상된 파일도 이 메시지가 나옵니다. 윈도우에서 확장자가 숨겨져 있으면 실제 이름이 `사진.jpg.jpg`일 수 있습니다. (`dir` 명령으로 확인)
 
 ### 잘 찍는 팁
 
@@ -199,10 +209,12 @@ doc-scanner/
 
 - 종이가 배경과 색이 비슷하거나 다른 물건과 겹치면 자동 인식이 실패합니다. (→ 수동 모드로 대응)
 - `--dewarp edge`는 테두리를 기준으로 펴기 때문에, 종이 가운데만 크게 휜 경우(책 가운데 접힌 부분 등)는 보정이 부족할 수 있습니다. 이럴 때는 `--dewarp text`가 더 낫습니다.
+- 펼친 책을 크게 휘게 찍으면 두 보정 방식 모두 페이지 안쪽의 휘어짐을 완전히 펴지 못합니다. `--dewarp text`는 양쪽 펼침에서 가운데 골 때문에 오히려 왜곡됩니다.
+- 문서가 사진에서 아주 작게(사진 넓이의 3% 미만) 찍히면 찾지 못하고, 작게 찍힌 문서는 OCR 정확도도 떨어집니다.
 - `--dewarp text`는 글자 줄이 적은 문서(사진 위주, 그림 위주)에서는 곡면을 추정하지 못해 효과가 없습니다.
 - 작은 글씨나 구겨진 종이는 OCR 오타가 생기고, 오타가 난 단어는 PDF에서 검색되지 않습니다. 사진을 가까이서 고해상도로 찍으면 인식률이 올라갑니다.
 - 윈도우에서 `cv2.imread`는 한글 경로를 읽지 못하는 문제가 있어, `np.fromfile` + `cv2.imdecode`로 직접 읽도록 처리했습니다.
-- 개선 아이디어: 딥러닝 기반 문서 영역 검출, 글자 방향 자동 판별로 회전 자동화, OCR 결과 맞춤법 보정
+- 개선 아이디어: 펼친 책의 가운데 골을 찾아 페이지를 나눈 뒤 각각 곡면 보정, 딥러닝 기반 문서 영역 검출, 글자 방향 자동 판별로 회전 자동화, OCR 결과 맞춤법 보정
 
 ## 참고 자료
 
