@@ -76,7 +76,10 @@ def process_one(path, args, out_dir):
 
     corners = None
     if args.corners:
-        corners = parse_corners(args.corners)
+        try:
+            corners = parse_corners(args.corners)
+        except ValueError as e:
+            sys.exit(f"[오류] {e}")
     elif args.manual:
         try:
             corners = select_corners(image)
@@ -86,17 +89,26 @@ def process_one(path, args, out_dir):
             print(f"[취소] {path}")
             return None
 
-    result, steps, found = scan_document(image, mode=args.mode, corners=corners,
-                                         rotate=args.rotate, dewarp=args.dewarp)
+    try:
+        result, steps, found = scan_document(image, mode=args.mode, corners=corners,
+                                             rotate=args.rotate, dewarp=args.dewarp)
+    except ValueError as e:
+        print(f"[건너뜀] {os.path.basename(path)}: {e}")
+        return None
     if not found:
         print(f"[주의] {os.path.basename(path)}: 문서 외곽선을 찾지 못해 이미지 전체를 사용했습니다. "
               "--manual 옵션으로 모서리를 직접 지정해 보세요.")
 
     name = os.path.splitext(os.path.basename(path))[0]
-    output = args.output if (args.output and len(args.inputs) == 1) \
-        else os.path.join(out_dir, f"{name}_scan.png")
+    if args.output and not args.batch:
+        output = args.output                        # 사진 1장: -o 는 저장할 파일 경로
+    else:
+        output = os.path.join(args.output or out_dir, f"{name}_scan.png")   # 폴더: -o 는 저장 폴더
     os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
-    imwrite(output, result)
+    try:
+        imwrite(output, result)
+    except RuntimeError as e:
+        sys.exit(f"[오류] {e}")
     print(f"저장: {output}")
 
     if args.demo:
@@ -126,7 +138,9 @@ def process_one(path, args, out_dir):
 def main():
     parser = argparse.ArgumentParser(description="OpenCV 문서 스캐너")
     parser.add_argument("-i", "--image", required=True, help="입력 사진 경로 또는 사진이 든 폴더")
-    parser.add_argument("-o", "--output", help="결과 저장 경로 (사진 1장일 때만, 기본: results/<이름>_scan.png)")
+    parser.add_argument("-o", "--output",
+                        help="결과 저장 경로. 사진 1장이면 파일 경로, 폴더를 넣으면 저장할 폴더 "
+                             "(기본: results/<이름>_scan.png)")
     parser.add_argument("-m", "--mode", choices=["bw", "gray", "color"], default="bw",
                         help="결과 스타일 (기본: bw)")
     parser.add_argument("-r", "--rotate", type=int, choices=[0, 90, 180, 270], default=0,
@@ -147,6 +161,7 @@ def main():
         parser.error("--searchable 은 --pdf 와 함께 사용하세요.")
 
     args.inputs = collect_inputs(args.image)
+    args.batch = os.path.isdir(args.image)
     pages = [p for p in (process_one(f, args, "results") for f in args.inputs) if p is not None]
 
     if args.pdf and pages:

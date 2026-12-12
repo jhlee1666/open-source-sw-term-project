@@ -32,13 +32,21 @@ def imread(path):
     if path.lower().endswith(HEIC_EXTS):
         return _read_heic(path)
     data = np.fromfile(path, dtype=np.uint8)
-    return cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if data.size == 0:                      # 0바이트(깨진) 파일
+        return None
+    try:
+        return cv2.imdecode(data, cv2.IMREAD_COLOR)
+    except cv2.error:
+        return None
 
 
 def imwrite(path, image, params=None):
     """한글 경로에도 저장할 수 있는 cv2.imwrite. 확장자로 형식을 정한다."""
     ext = os.path.splitext(path)[1] or ".png"
-    ok, buf = cv2.imencode(ext, image, params or [])
+    try:
+        ok, buf = cv2.imencode(ext, image, params or [])
+    except cv2.error:
+        raise RuntimeError(f"지원하지 않는 저장 형식입니다: {ext} (.png 또는 .jpg 로 지정하세요)")
     if not ok:
         raise RuntimeError(f"이미지 저장 실패: {path}")
     buf.tofile(path)

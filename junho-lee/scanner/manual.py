@@ -6,14 +6,15 @@ WINDOW = "Click 4 corners  |  Enter: OK   R: reset   Esc: cancel"
 
 
 def parse_corners(text):
-    """'x1,y1 x2,y2 x3,y3 x4,y4' 형식의 문자열을 4x2 배열로 바꾼다."""
-    try:
-        pts = [tuple(map(float, p.split(","))) for p in text.split()]
-    except ValueError:
-        pts = []
-    if len(pts) != 4 or any(len(p) != 2 for p in pts):
-        raise ValueError("모서리는 'x1,y1 x2,y2 x3,y3 x4,y4' 형식으로 4개를 입력하세요.")
-    return np.array(pts, dtype="float32")
+    """
+    네 모서리 좌표 문자열을 4x2 배열로 바꾼다.
+    'x1,y1 x2,y2 x3,y3 x4,y4' 형식이 기본이고, 쉼표 뒤 공백 등 구분자는 자유롭게 허용.
+    """
+    import re
+    nums = re.findall(r"-?\d+(?:\.\d+)?", text)
+    if len(nums) != 8:
+        raise ValueError("모서리는 'x1,y1 x2,y2 x3,y3 x4,y4' 형식으로 4개(숫자 8개)를 입력하세요.")
+    return np.array(nums, dtype="float32").reshape(4, 2)
 
 
 def select_corners(image, max_size=900):
