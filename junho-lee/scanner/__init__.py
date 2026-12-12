@@ -1,0 +1,79 @@
+"""OpenCV 기반 간단한 문서 스캐너 패키지."""
+import cv2
+import numpy as np
+
+from .detect import detect_edges, find_document_contour, full_image_corners, resize_to_height
+from .enhance import scan_effect, trim_border
+from .transform import four_point_transform, order_points
+
+__all__ = ["scan_document", "detect_corners", "four_point_transform", "order_points", "scan_effect"]
+
+ROTATIONS = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
+
+
+def detect_corners(image):
+    """
+    원본 이미지에서 문서의 네 꼭짓점을 자동으로 찾는다.
+
+    반환: (원본 좌표 기준 꼭짓점 4x2 배열 또는 None, 중간 단계 딕셔너리)
+    """
+    small, ratio = resize_to_height(image, 500)
+    edged = detect_edges(small)
+    corners = find_document_contour(edged)
+    steps = {"original": small, "edges": edged}
+    if corners is None:
+        return None, steps
+    return corners.astype("float32") * ratio, steps
+
+
+def expand_corners(corners, ratio, shape):
+    """사각형을 중심에서 바깥쪽으로 ratio만큼 넓힌다 (휘어서 삐져나온 부분까지 포함하려고)."""
+    center = corners.mean(axis=0)
+    out = center + (corners - center) * (1 + ratio)
+    h, w = shape[:2]
+    out[:, 0] = np.clip(out[:, 0], 0, w - 1)
+    out[:, 1] = np.clip(out[:, 1], 0, h - 1)
+    return out.astype("float32")
+
+
+def scan_document(image, mode="bw", corners=None, rotate=0, dewarp=None):
+    """
+    사진 한 장을 받아 스캔 결과와 중간 단계 이미지를 돌려준다.
+
+    corners: 원본 좌표 기준 네 꼭짓점. 주면 자동 검출을 건너뛴다(수동 모드).
+    rotate : 결과를 시계 방향으로 0/90/180/270도 회전.
+    dewarp : None, "edge", "text" 중 하나. 휘어진 종이 보정 방식.
+    반환: (결과 이미지, steps 딕셔너리, 문서 검출 성공 여부)
+    """
+    auto_corners, steps = detect_corners(image)
+    if corners is not None:
+        corners = np.asarray(corners, dtype="float32").reshape(4, 2)
+        found = True
+    elif auto_corners is not None:
+        corners, found = auto_corners, True
+    else:
+        corners, found = full_image_corners(image).astype("float32"), False
+
+    # 미리보기용(축소 이미지)에 외곽선 그리기
+    ratio = image.shape[0] / float(steps["original"].shape[0])
+    outlined = steps["original"].copy()
+    pts = (order_points(corners) / ratio).astype(int).reshape(-1, 1, 2)
+    cv2.drawContours(outlined, [pts], -1, (0, 255, 0), 3)
+    steps["outline"] = outlined
+
+    if dewarp and found:
+        # 휘어진 부분이 잘리지 않도록 조금 넓게 펼친 뒤 보정
+        warped = four_point_transform(image, expand_corners(corners, 0.05, image.shape))
+    else:
+        warped = four_point_transform(image, corners)
+    if rotate:
+        warped = cv2.rotate(warped, ROTATIONS[rotate])
+    if dewarp and found:
+        from .dewarp import dewarp as run_dewarp
+        steps["before_dewarp"] = warped
+        warped = run_dewarp(warped, dewarp)
+
+    warped = trim_border(warped)
+    steps["warped"] = warped          # 효과 적용 전 펼친 이미지 (OCR·검색 PDF에 사용, 결과와 크기 같음)
+    result = scan_effect(warped, mode)
+    return result, steps, found
