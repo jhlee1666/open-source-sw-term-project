@@ -42,7 +42,11 @@ def make_demo_image(steps, result, height=400):
             img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
         w = int(img.shape[1] * height / img.shape[0])
         img = cv2.resize(img, (w, height))
-        img = cv2.copyMakeBorder(img, 40, 0, 0, 10, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+        # 세로로 긴 결과 이미지는 폭이 좁아 제목이 잘리므로, 제목 길이만큼 좌우 여백을 줌
+        (tw, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+        pad = max(0, tw + 10 - w)
+        img = cv2.copyMakeBorder(img, 40, 0, pad // 2, pad - pad // 2 + 10,
+                                 cv2.BORDER_CONSTANT, value=(255, 255, 255))
         cv2.putText(img, label, (5, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
         out.append(img)
     return np.hstack(out)
