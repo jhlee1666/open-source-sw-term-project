@@ -45,7 +45,7 @@ def run(image_rgb, mode_label, rotate_label, dewarp_label, use_ocr):
 
 
 with gr.Blocks(title="Document Scanner") as demo:
-    gr.Markdown("# 📄 Document Scanner\n비스듬히 찍은 문서 사진을 올리면 정면 스캔본으로 펴 줍니다.")
+    gr.Markdown("# Document Scanner\n비스듬히 찍은 문서 사진을 올리면 정면 스캔본으로 펴 줍니다.")
     with gr.Row():
         with gr.Column():
             inp = gr.Image(label="입력 사진", type="numpy", height=360)
