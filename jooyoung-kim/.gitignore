@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src/generated/
+coverage/
+.omp/
+.lsc/
+.env
+.env.*
+.DS_Store
+dogfooding.html
