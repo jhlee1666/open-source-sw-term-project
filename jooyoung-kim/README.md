@@ -1,46 +1,54 @@
 # lets-craft
 
-`lets-craft`는 [omp](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent)(`@oh-my-pi/pi-coding-agent`) 코딩 에이전트 CLI 위에서 동작하는 구조화 개발 파이프라인 플러그인입니다. "아이디어를 던지면 알아서 구현되는" 방식 대신, **조사 → 사양과 계획 합의 → 단발 구현 → 회귀 테스트 저작과 결정적 체크, 적대적 감사 → 사용자 승인 후 병합**이라는 명시적 단계를 거치도록 설계되었습니다. 감사가 수정을 요구하면(`REJECT`, `APPROVE-WITH-CHANGE`) 감사 문서를 입력으로 craft를 다시 실행하도록 제안합니다.
+코딩 에이전트가 테스트를 통과했다고 보고했을 때, 마지막으로 수정한 코드까지 검사했는지 어떻게 확인할 수 있을까요?
 
-이 플러그인은 `pre-craft` / `craft` / `post-craft`라는 3단계 철학으로 구성됩니다.
+`lets-craft`는 [omp](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent)에서 개발 계획과 구현, 검증을 나눠 진행하는 TypeScript 플러그인입니다. 각 단계에서 합의한 내용과 테스트 결과를 파일로 남깁니다. 검토를 시작할 때 마지막 검사 번호를 기록해 두고, 그 이후에 통과한 기록이 있어야 승인 판정을 받아들입니다.
 
-1. **pre-craft** — 아무 코드도 작성하지 않고, `trace(조사) → interview(요구사항 인터뷰) → plan(계획 합의)` 순서로 진행해 `.lsc/crafts/{feature}/` 아래에 `trace.md`, `spec.md`, `plan.md`를 만듭니다. 이 산출물이 다음 단계의 유일한 입력입니다.
-2. **craft** — pre-craft 산출물(또는 post-craft가 남긴 감사 결과)을 입력받아 **단발로** 구현합니다. plan.md의 작업이 서로소 단위로 나뉘면 병렬 `lsc-executor` 레인을, 아니면 단일 `lsc-executor`를 스폰하고 스스로 통합·정리한 뒤 종료합니다 — 반복 루프도 보호된 테스트 트리도 없습니다. 테스트는 이제 post-craft가 구현 완료 후에 저작합니다.
-3. **post-craft** — craft가 만든 구현물에 대한 회귀 테스트와 결정적 체크 진입점(`check/run_check.sh`)을 먼저 저작한 뒤, `trace.md`/`spec.md`/`plan.md`에 대해 적대적으로 재검증하고, 4단계 판정(`APPROVE` / `APPROVE-WITH-COMMENT` / `APPROVE-WITH-CHANGE` / `REJECT`)을 `.lsc/crafts/{feature}/audit/audit-N.md`에 기록합니다. 판정에 따라 craft를 다시 호출하거나(수정 필요), 사용자의 명시적 승인 후 병합·워크트리 정리(land)까지 진행합니다.
+[원본 프로젝트와 개발 이력](https://github.com/soyesenna/let-s-craft/commits/main/) · [사용 방법](#워크플로-가이드) · [MIT 라이선스](LICENSE)
 
-모든 산출물은 기본적으로 프로젝트 디렉터리 안의 `.lsc/`에 저장되고, 전역 설정(모델 프리셋 등)은 `~/.omp/.lsc/`에 저장됩니다.
+## API 키 없이 실행하는 데모
+
+Git과 Node.js, npm을 사용합니다. Node.js 24에서 동작을 확인했습니다. 아래 명령은 45조 저장소의 최상위 폴더에서 실행하세요.
+
+```bash
+cd jooyoung-kim
+npm ci
+npm run demo
+```
+
+이 데모는 플러그인을 빌드한 뒤 [실제 검증 함수](src/craft/verdict.ts)에 [예제 로그](scripts/demo.mjs)를 넣습니다. 모델 호출이나 Git 브랜치 변경은 없습니다.
+
+```text
+최종 검토 의견은 APPROVE입니다. 검사 1이 끝난 뒤 코드를 수정했습니다.
+검사 1 · 성공 → 보류 (stale-log)
+검사 2 · 실패 → 보류 (no-passing-log)
+검사 3 · 성공 → 통과
+```
+
+첫 번째 성공 기록은 수정 전 코드에 해당합니다. 두 번째 검사에서는 수정한 코드가 테스트에 실패했습니다. 세 번째 검사에서야 수정 이후의 성공 기록이 생겨 검증을 통과합니다. 실제 병합에는 사용자의 별도 승인이 필요합니다.
+
+## 세 단계로 작업하기
+
+| 단계 | 하는 일 | 남기는 기록 |
+| --- | --- | --- |
+| [pre-craft](skills/pre-craft/SKILL.md) | 관련 코드를 조사하고 사용자와 함께 요구사항과 구현 계획을 정합니다. | `trace.md`, `spec.md`, `plan.md` |
+| [craft](skills/craft/SKILL.md) | 계획에 따라 코드를 수정합니다. 서로 영향이 없는 작업은 병렬로 진행합니다. | 작업 브랜치의 변경 내역과 커밋 |
+| [post-craft](skills/post-craft/SKILL.md) | 회귀 테스트를 작성하고 실행합니다. 변경 사항을 사양과 대조한 뒤 수정이 필요하면 그 이유를 다음 작업에 전달합니다. | `check/logs/check-N.log`, `audit/audit-N.md` |
+
+예를 들어 [예제 CLI](fixtures/sample-ts-cli/src/slugify.ts)는 `Hello   World!!!`를 `hello---world---`로 변환합니다. 이 기능을 고칠 때는 먼저 연속된 구분자를 하나로 합치고 양 끝의 구분자를 없애기로 합의합니다. 이어서 변환 함수를 고치고, 결과가 `hello-world`인지 확인하는 회귀 테스트를 작성합니다.
 
 ## 설치
 
-### 요구사항
-
-- **omp CLI(`@oh-my-pi/pi-coding-agent`)**: `package.json`의 devDependency로 `17.0.5`가 고정되어 있고, 런타임 의존성 `@oh-my-pi/pi-ai`, `@oh-my-pi/pi-tui`도 같은 `17.0.5`로 맞춰져 있습니다. `package.json`은 별도의 `engines` 필드를 선언하지 않으므로 리포지토리에 명시된 최소 버전 하한은 없습니다. `src/preset/spike.ts` 주석의 실제 동작 확인 기록은 초기 버전 `16.4.0` 기준입니다.
-- **Node.js**: `package.json`에 `engines` 필드가 없어 리포지토리에 명시된 최소 버전은 없습니다. `tsconfig.json`이 `target: ES2022`, `module`/`moduleResolution: NodeNext`로 컴파일하므로, ESM과 NodeNext 모듈 해석을 지원하는 비교적 최신 Node 런타임이 필요합니다.
-- 그 외 devDependencies: `typescript ^5.7.3`, `vitest ^3.0.5`. dependencies: 위 두 omp 패키지와 `yaml ^2.9.0` (models.yaml 파싱용).
-
-### 설치 절차
+위 데모를 실행하거나 `jooyoung-kim` 폴더에서 `npm ci`와 `npm run build`를 차례로 실행하세요. 플러그인을 사용하려면 [Bun](https://bun.sh/)을 설치한 뒤 같은 폴더에서 아래 명령으로 omp CLI에 연결합니다. 프로젝트에 포함된 omp CLI 버전은 `17.0.5`입니다.
 
 ```bash
-npm install
-npm run build      # scripts/gen-version.mjs 로 버전 파일을 만든 뒤 tsc 로 src/**/*.ts 를 dist/ 로 컴파일 (package.json "build" 스크립트)
-omp plugin link .   # 이 리포지토리를 omp 플러그인으로 심볼릭 링크 연결
+./node_modules/.bin/omp plugin link .
+./node_modules/.bin/omp plugin list
 ```
 
-`package.json`은 다음과 같은 omp 플러그인 매니페스트 필드를 선언합니다.
+목록에 `lets-craft`가 표시되면 새 omp 세션에서 `/lsc-doctor`로 설치 상태를 확인할 수 있습니다. `/lsc-preset list`는 사용 가능한 모델 프리셋을 보여 줍니다. 실제 에이전트 작업에는 모델 제공자 인증이 필요하며 이용 요금이 발생할 수 있습니다.
 
-```json
-"omp": {
-  "extensions": ["./dist/main.js"]
-}
-```
-
-`omp plugin link .`는 이 필드를 읽어 `dist/main.js`(빌드 산출물)를 omp 세션에 로드합니다. 따라서 `npm run build`로 `dist/`를 먼저 생성해 두어야 합니다.
-
-### 로드 확인 방법
-
-- `/lsc-preset list`를 실행했을 때 오류 없이 프리셋 목록(또는 "no presets defined" 안내)이 출력되면 `/lsc-preset` 커맨드가 정상 등록된 것입니다.
-- `models.yaml`에 활성 프리셋이 설정되어 있는 상태로 세션을 시작하면, `src/main.ts`의 `session_start` 핸들러가 `lets-craft: preset "..." active (N agent override(s)).`라는 알림을 띄웁니다. 유효한 `default`가 신규 메인 세션에 적용되면 `lets-craft: session model -> ...` 알림도 표시됩니다. 프리셋이 없으면 이 알림들은 뜨지 않습니다(정상 동작).
-- `models.yaml`이 손상되어 있어도 세션 시작 자체는 절대 막히지 않고, `lets-craft: could not apply model preset — ...` 경고만 표시됩니다.
+소스를 변경한 뒤에는 `npm run build`로 `dist/main.js`를 다시 만들고 omp를 재시작하세요. 작업 기록은 대상 프로젝트의 `.lsc/`에, 전역 설정은 `~/.omp/.lsc/`에 저장합니다.
 
 ## 구성 요소
 
@@ -230,13 +238,14 @@ craft는 plan.md의 Detailed TODOs를 읽고, 서로소 작업 단위 2개 이�
 
 ## 테스트/검증
 
-### `npm test` — 유닛 테스트
+### 로컬 테스트
 
 ```bash
-npm test   # vitest run
+npm test            # Vitest로 단위 및 통합 테스트 실행
+npm run test:bun    # Bun에서 터미널 입력 UI 테스트 실행
 ```
 
-`test/**/*.test.ts`를 대상으로 하며, `node_modules/`, `dist/`, 벤더 트리, `fixtures/**`는 명시적으로 제외됩니다(`vitest.config.ts`). E2E 테스트 파일(`e2e-full-cycle.test.ts`, `e2e-preset-default.test.ts`)은 `LSC_E2E` 환경변수가 없으면 `describe.skipIf`로 전부 스킵되므로, `npm test`는 실제 omp 프로세스나 실제 토큰을 전혀 건드리지 않습니다.
+`npm test`는 `test/` 아래의 Vitest 테스트를 실행합니다. 일부 테스트는 임시 Git 저장소를 만들어 브랜치와 워크트리 동작을 검증합니다. 실제 omp 세션이 필요한 테스트는 기본적으로 건너뜁니다. [검토 결과 검증 테스트](test/craft-verdict.test.ts)만 실행하려면 `npm test -- test/craft-verdict.test.ts`를 사용하세요.
 
 ### `npm run e2e` — 실제 omp 통합 E2E
 
@@ -293,17 +302,10 @@ pre-craft/craft/post-craft가 사람에게 묻는 모든 질문은 `lsc_ask`/`ls
 
 번들된 샘플 픽스처는 `fixtures/sample-ts-cli/`입니다. 의존성 없는 `node --test` 기반의 최소 TypeScript CLI 프로젝트로, `slugify()`에 의도적인 버그(연속된 구분자를 하나로 합치지 못함)가 남아 있어 craft가 실제로 고칠 거리가 있습니다. `answers.json`(인터뷰 응답 스크립트), `recorded-research.md`(픽스처 모드에서 외부 웹 리서치 대신 읽어들이는 사전 기록 리서치)를 포함하며, 회귀 테스트와 결정적 체크 진입점(`check/run_check.sh`)은 이제 post-craft가 구현 완료 후에 저작합니다.
 
-## dogfooding 절차
+## 개발 이력
 
-`lets-craft`는 임의의 git 저장소를 대상으로 동작하도록 설계되어 있으므로, 이 저장소 자신에도 동일하게 적용할 수 있습니다. v1 완성 이후 이어지는 기능 개발은, 다른 프로젝트에 `lets-craft`를 적용할 때와 동일한 절차를 이 저장소 자체에 대해 수행하는 것으로 진행합니다.
-
-1. 이 저장소에서 `omp plugin link .`로 플러그인이 로드된 상태를 유지합니다(설치 절차와 동일).
-2. 다음 기능/개선 아이디어를 `"pre-craft"`로 시작해, `.lsc/crafts/{feature}/`에 `trace.md → spec.md → plan.md`를 생성합니다. 이때 조사·계획 대상은 `lets-craft` 자기 자신의 `src/`, `agents/`, `skills/`, `rules/`입니다.
-3. `"craft"`로 단발 구현을 진행합니다 — plan.md가 서로소 작업으로 분해되면 병렬 executor 레인을, 아니면 단일 executor를 스폰합니다. 더 이상 해시 불변성·중단 방지 백스톱 같은 강제 규칙은 적용되지 않습니다(테스트는 다음 단계인 post-craft가 구현 완료 후에 저작·실행합니다).
-4. `"post-craft"`로 적대적 감사를 거쳐 판정을 기록하고, 승인 시 병합합니다.
-
-v1 자체는 이 파이프라인이 완성되기 전에 별도로 구현되었고, 그 뒤 기능 6개(`model-preset-session-default`, `ask-tool-enhancement`, `provider-usage-status-bar`, `release-gate`, `deferred-pool`, `ask-readability-option-chat`)를 이 절차로 개발해 병합했습니다. 각 기능의 trace, spec, plan과 감사 기록(`audit/audit-N.md`)이 `.lsc/crafts/{feature}/`에 커밋되어 있습니다. 이 6개는 2026년 7월, 테스트를 구현 전에 먼저 저작하던 이전 설계로 진행되어 산출물에 테스트 폴더가 함께 들어 있습니다.
+이 폴더에는 플러그인 소스와 빌드 설정, 테스트, 예제 프로젝트를 담았습니다. 개발 과정에서 생성한 기능별 작업 기록은 [원본 저장소의 작업 기록](https://github.com/soyesenna/let-s-craft/tree/71fb3b912cdbe2beae78648225a740ab7e9eb828/.lsc/crafts)에서 볼 수 있습니다.
 
 ## 라이선스
 
-MIT 라이선스입니다([LICENSE](LICENSE), `package.json`의 `"license": "MIT"`).
+[MIT 라이선스](LICENSE)를 따릅니다.
