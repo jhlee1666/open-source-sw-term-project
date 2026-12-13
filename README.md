@@ -6,3 +6,4 @@
 | 멤버 | 프로젝트 | 설명 |
 |---|---|---|
 | 이준호 | [Document Scanner](junho-lee/) | 비스듬히 찍은 문서 사진을 정면 스캔본으로 펴고, 휘어진 종이 보정, 텍스트 추출(OCR), 글자 검색이 되는 PDF까지 만드는 문서 스캐너 (OpenCV, EasyOCR, PyMuPDF, Gradio) |
+| 김주영 | [lets-craft](jooyoung-kim/) | AI 코딩 에이전트와 요구사항을 정하고 코드를 구현한 뒤, 수정 후 실행한 테스트 결과로 변경 사항을 검증하는 omp 플러그인 (TypeScript, Vitest, Bun) |
